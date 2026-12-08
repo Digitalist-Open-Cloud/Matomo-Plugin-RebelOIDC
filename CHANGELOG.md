@@ -1,5 +1,11 @@
 # Change Log
 
+## [6.0.1] - 2026-11-24
+
+### Fixed
+
+- No deprecation notices on PHP 8.4 for parameters that can be null.
+
 ## [6.0.0] - 2026-11-24
 
 ### Changed

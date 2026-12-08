@@ -65,7 +65,7 @@ trait Helper
      * @param  string  $matomoUserLogin Override the local user if non-null
      * @return void
      */
-    private function linkAccount(string $providerUserId, string $matomoUserLogin = null)
+    private function linkAccount(string $providerUserId, ?string $matomoUserLogin = null)
     {
         if ($matomoUserLogin === null) {
             $matomoUserLogin = Piwik::getCurrentUserLogin();
