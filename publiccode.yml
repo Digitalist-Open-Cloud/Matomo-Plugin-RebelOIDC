@@ -1,0 +1,47 @@
+publiccodeYmlVersion: "0"
+
+name: "Rebel OIDC"
+url: "https://github.com/Digitalist-Open-Cloud/Matomo-Plugin-RebelOIDC"
+platforms:
+  - web
+categories:
+  - identity-management
+  - it-security
+developmentStatus: stable
+softwareType: addon
+
+organisation:
+  uri: "https://digitalist.cloud"
+  name: Digitalist Open Cloud
+
+description:
+  en:
+    shortDescription: "Log in to Matomo with an identity provider that supports OpenID Connect (OIDC)."
+    longDescription: |
+      Rebel OIDC is a plugin for Matomo that adds single sign-on with OpenID Connect. Give it
+      the discovery URL of your provider and it reads the endpoints, the issuer and the keys
+      from there, and only accepts ID tokens the provider issued and signed. Existing Matomo
+      users can link their account of the provider, and new users can be created at their
+      first login.
+    features:
+      - "Login with any OpenID Connect provider"
+      - "Set up from the discovery URL of the provider"
+      - "Link existing Matomo users to their account of the provider"
+      - "Create users at first login, with an initial website"
+      - "Limit login to users with a role"
+
+legal:
+  license: GPL-3.0-or-later
+
+maintenance:
+  type: internal
+  contacts:
+    - name: Digitalist Open Cloud
+      email: cloud@digitalist.com
+
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - de
+    - en
+    - fr
