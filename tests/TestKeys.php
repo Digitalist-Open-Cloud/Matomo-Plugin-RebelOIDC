@@ -24,6 +24,22 @@ class TestKeys
     }
 
     /**
+     * @return \OpenSSLAsymmetricKey
+     */
+    public static function createEd25519Key()
+    {
+        return openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]);
+    }
+
+    /**
+     * @return \OpenSSLAsymmetricKey
+     */
+    public static function createEd448Key()
+    {
+        return openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED448]);
+    }
+
+    /**
      * The public key the way a provider publishes it.
      *
      * @param \OpenSSLAsymmetricKey $key
@@ -34,6 +50,14 @@ class TestKeys
         $details = openssl_pkey_get_details($key);
         if (isset($details['rsa'])) {
             return ['kty' => 'RSA', 'use' => 'sig', 'kid' => $kid, 'n' => self::encode($details['rsa']['n']), 'e' => self::encode($details['rsa']['e'])];
+        }
+
+        if (isset($details['ed25519'])) {
+            return ['kty' => 'OKP', 'use' => 'sig', 'kid' => $kid, 'crv' => 'Ed25519', 'x' => self::encode($details['ed25519']['pub_key'])];
+        }
+
+        if (isset($details['ed448'])) {
+            return ['kty' => 'OKP', 'use' => 'sig', 'kid' => $kid, 'crv' => 'Ed448', 'x' => self::encode($details['ed448']['pub_key'])];
         }
 
         return [
@@ -54,7 +78,9 @@ class TestKeys
     public static function sign(array $header, array $claims, $key): string
     {
         $signed = self::encode(json_encode($header)) . '.' . self::encode(json_encode($claims));
-        openssl_sign($signed, $signature, $key, OPENSSL_ALGO_SHA256);
+        // EdDSA is not based on a digest. OpenSSL wants 0 here, also known as OPENSSL_ALGO_NONE.
+        $digest = in_array($header['alg'] ?? '', ['Ed25519', 'Ed448'], true) ? 0 : OPENSSL_ALGO_SHA256;
+        openssl_sign($signed, $signature, $key, $digest);
 
         if (($header['alg'] ?? '') === 'ES256') {
             // OpenSSL gives the two numbers as a sequence, a JWT has them one after the other.

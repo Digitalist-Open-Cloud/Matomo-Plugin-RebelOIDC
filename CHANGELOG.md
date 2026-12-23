@@ -1,5 +1,11 @@
 # Change Log
 
+## [Unreleased]
+
+### Added
+
+- ID tokens signed with Ed25519 and Ed448 are accepted, next to RS256, RS384, RS512 and ES256. Thanks to @tuxmaster for #76.
+
 ## [5.2.0] - 2026-11-21
 
 ### Security

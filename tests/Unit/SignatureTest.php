@@ -17,21 +17,35 @@ class SignatureTest extends TestCase
     private static $rsaKey;
     private static $otherRsaKey;
     private static $ecKey;
+    private static $ed25519Key;
+    private static $ed448Key;
 
     public static function setUpBeforeClass(): void
     {
         self::$rsaKey = TestKeys::createRsaKey();
         self::$otherRsaKey = TestKeys::createRsaKey();
         self::$ecKey = TestKeys::createEcKey();
+        self::$ed25519Key = TestKeys::createEd25519Key();
+        self::$ed448Key = TestKeys::createEd448Key();
     }
 
     public function testATokenSignedWithAKeyOfTheProviderIsValid()
     {
-        $keys = ['keys' => [TestKeys::toJwk(self::$otherRsaKey, 'old'), TestKeys::toJwk(self::$rsaKey, 'new'), TestKeys::toJwk(self::$ecKey, 'ec')]];
+        $keys = ['keys' => [
+            TestKeys::toJwk(self::$otherRsaKey, 'old'),
+            TestKeys::toJwk(self::$rsaKey, 'new'),
+            TestKeys::toJwk(self::$ecKey, 'ec'),
+            TestKeys::toJwk(self::$ed25519Key, 'ed25519'),
+            TestKeys::toJwk(self::$ed448Key, 'ed448'),
+        ]];
 
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'RS256', 'kid' => 'new'], self::CLAIMS, self::$rsaKey), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'RS256'], self::CLAIMS, self::$rsaKey), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'ES256', 'kid' => 'ec'], self::CLAIMS, self::$ecKey), $keys));
+        $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed25519', 'kid' => 'ed25519'], self::CLAIMS, self::$ed25519Key), $keys));
+        $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed448', 'kid' => 'ed448'], self::CLAIMS, self::$ed448Key), $keys));
+        $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed25519'], self::CLAIMS, self::$ed25519Key), $keys));
+        $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed448'], self::CLAIMS, self::$ed448Key), $keys));
     }
 
     public function testATokenSignedWithAnotherKeyIsNotValid()
@@ -40,6 +54,25 @@ class SignatureTest extends TestCase
 
         $this->assertFalse(Signature::isValid(TestKeys::sign(['alg' => 'RS256', 'kid' => 'k1'], self::CLAIMS, self::$otherRsaKey), $keys));
         $this->assertFalse(Signature::isValid(TestKeys::sign(['alg' => 'ES256', 'kid' => 'ec'], self::CLAIMS, TestKeys::createEcKey()), $keys));
+    }
+
+    public function testATokenSignedWithAnotherEdDsaKeyIsNotValid()
+    {
+        $keys = ['keys' => [TestKeys::toJwk(self::$ed25519Key, 'k1'), TestKeys::toJwk(self::$ed448Key, 'k2')]];
+        $ed25519Token = TestKeys::sign(['alg' => 'Ed25519', 'kid' => 'k1'], self::CLAIMS, TestKeys::createEd25519Key());
+        $ed448Token = TestKeys::sign(['alg' => 'Ed448', 'kid' => 'k2'], self::CLAIMS, TestKeys::createEd448Key());
+
+        $this->assertFalse(Signature::isValid($ed25519Token, $keys));
+        $this->assertFalse(Signature::isValid($ed448Token, $keys));
+    }
+
+    public function testATokenSignedWithAnotherEdDsaCurveIsNotValid()
+    {
+        $token = TestKeys::sign(['alg' => 'Ed25519'], self::CLAIMS, self::$ed25519Key);
+        $this->assertFalse(Signature::isValid($token, ['keys' => [TestKeys::toJwk(self::$ed448Key, 'k1')]]));
+
+        $token = TestKeys::sign(['alg' => 'Ed448'], self::CLAIMS, self::$ed448Key);
+        $this->assertFalse(Signature::isValid($token, ['keys' => [TestKeys::toJwk(self::$ed25519Key, 'k1')]]));
     }
 
     public function testATokenWithClaimsThatWereChangedIsNotValid()

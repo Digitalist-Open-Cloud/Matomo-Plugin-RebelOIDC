@@ -27,8 +27,18 @@ class Signature
     private const P256_KEY_PREFIX = '3059301306072a8648ce3d020106082a8648ce3d030107034200';
 
     /**
-     * Whether one of the keys signed the token. RS256, RS384, RS512 and ES256 are supported: a
-     * token that says it is signed in another way, or not at all, is not valid.
+     * The start of a public key for Ed25519, up to the point itself.
+     */
+    private const ED25519_KEY_PREFIX = '302a300506032b6570032100';
+
+    /**
+     * The start of a public key for Ed448, up to the point itself.
+     */
+    private const ED448_KEY_PREFIX = '3043300506032b6571033a00';
+
+    /**
+     * Whether one of the keys signed the token. RS256, RS384, RS512, ES256, Ed25519 and Ed448 are
+     * supported: a token that says it is signed in another way, or not at all, is not valid.
      *
      * @param array<string, mixed> $jwks the key set of the provider
      */
@@ -49,6 +59,7 @@ class Signature
             return false;
         }
 
+        $curve = null;
         if (isset(self::RSA_DIGESTS[$algorithm])) {
             $keyType = 'RSA';
             $digest = self::RSA_DIGESTS[$algorithm];
@@ -57,6 +68,14 @@ class Signature
             $digest = OPENSSL_ALGO_SHA256;
             // OpenSSL wants the two numbers of the signature as a sequence.
             $signature = self::asn1(0x30, self::asn1Integer(substr($signature, 0, 32)) . self::asn1Integer(substr($signature, 32)));
+        } elseif ($algorithm === 'Ed25519' && strlen($signature) === 64) {
+            $keyType = 'OKP';
+            $curve = 'Ed25519';
+            $digest = 0; // EdDSA is not based on a digest. OpenSSL wants 0 here, also known as OPENSSL_ALGO_NONE.
+        } elseif ($algorithm === 'Ed448' && strlen($signature) === 114) {
+            $keyType = 'OKP';
+            $curve = 'Ed448';
+            $digest = 0;
         } else {
             return false;
         }
@@ -64,13 +83,18 @@ class Signature
         foreach ((array) ($jwks['keys'] ?? []) as $key) {
             $isCandidate = is_array($key)
                 && ($key['kty'] ?? null) === $keyType
+                && ($curve === null || ($key['crv'] ?? null) === $curve)
                 && (!isset($key['use']) || $key['use'] === 'sig')
                 && (!isset($header['kid']) || ($key['kid'] ?? null) === $header['kid']);
             if (!$isCandidate) {
                 continue;
             }
 
-            $pem = $keyType === 'RSA' ? self::rsaKeyToPem($key) : self::ecKeyToPem($key);
+            $pem = match ($keyType) {
+                'RSA' => self::rsaKeyToPem($key),
+                'OKP' => self::okpKeyToPem($key),
+                default => self::ecKeyToPem($key),
+            };
             $publicKey = $pem === null ? false : openssl_pkey_get_public($pem);
             if ($publicKey !== false && openssl_verify($parts[0] . '.' . $parts[1], $signature, $publicKey, $digest) === 1) {
                 return true;
@@ -110,6 +134,24 @@ class Signature
         }
 
         return self::pem(hex2bin(self::P256_KEY_PREFIX) . "\x04" . $x . $y);
+    }
+
+    /**
+     * @param array<string, mixed> $key
+     */
+    private static function okpKeyToPem(array $key): ?string
+    {
+        $curve = $key['crv'] ?? null;
+        $x = is_string($key['x'] ?? null) ? self::decode($key['x']) : null;
+        if ($curve === 'Ed25519' && $x !== null && strlen($x) === 32) {
+            return self::pem(hex2bin(self::ED25519_KEY_PREFIX) . $x);
+        }
+
+        if ($curve === 'Ed448' && $x !== null && strlen($x) === 57) {
+            return self::pem(hex2bin(self::ED448_KEY_PREFIX) . $x);
+        }
+
+        return null;
     }
 
     private static function pem(string $der): string
