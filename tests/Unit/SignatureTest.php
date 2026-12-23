@@ -25,23 +25,26 @@ class SignatureTest extends TestCase
         self::$rsaKey = TestKeys::createRsaKey();
         self::$otherRsaKey = TestKeys::createRsaKey();
         self::$ecKey = TestKeys::createEcKey();
-        self::$ed25519Key = TestKeys::createEd25519Key();
-        self::$ed448Key = TestKeys::createEd448Key();
+        // EdDSA is not available in every build of PHP and OpenSSL.
+        self::$ed25519Key = defined('OPENSSL_KEYTYPE_ED25519') ? TestKeys::createEd25519Key() : null;
+        self::$ed448Key = defined('OPENSSL_KEYTYPE_ED448') ? TestKeys::createEd448Key() : null;
     }
 
     public function testATokenSignedWithAKeyOfTheProviderIsValid()
     {
-        $keys = ['keys' => [
-            TestKeys::toJwk(self::$otherRsaKey, 'old'),
-            TestKeys::toJwk(self::$rsaKey, 'new'),
-            TestKeys::toJwk(self::$ecKey, 'ec'),
-            TestKeys::toJwk(self::$ed25519Key, 'ed25519'),
-            TestKeys::toJwk(self::$ed448Key, 'ed448'),
-        ]];
+        $keys = ['keys' => [TestKeys::toJwk(self::$otherRsaKey, 'old'), TestKeys::toJwk(self::$rsaKey, 'new'), TestKeys::toJwk(self::$ecKey, 'ec')]];
 
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'RS256', 'kid' => 'new'], self::CLAIMS, self::$rsaKey), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'RS256'], self::CLAIMS, self::$rsaKey), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'ES256', 'kid' => 'ec'], self::CLAIMS, self::$ecKey), $keys));
+    }
+
+    public function testATokenSignedWithAnEdDsaKeyOfTheProviderIsValid()
+    {
+        $this->skipIfEdDsaIsNotSupported();
+
+        $keys = ['keys' => [TestKeys::toJwk(self::$ed25519Key, 'ed25519'), TestKeys::toJwk(self::$ed448Key, 'ed448')]];
+
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed25519', 'kid' => 'ed25519'], self::CLAIMS, self::$ed25519Key), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed448', 'kid' => 'ed448'], self::CLAIMS, self::$ed448Key), $keys));
         $this->assertTrue(Signature::isValid(TestKeys::sign(['alg' => 'Ed25519'], self::CLAIMS, self::$ed25519Key), $keys));
@@ -58,6 +61,8 @@ class SignatureTest extends TestCase
 
     public function testATokenSignedWithAnotherEdDsaKeyIsNotValid()
     {
+        $this->skipIfEdDsaIsNotSupported();
+
         $keys = ['keys' => [TestKeys::toJwk(self::$ed25519Key, 'k1'), TestKeys::toJwk(self::$ed448Key, 'k2')]];
         $ed25519Token = TestKeys::sign(['alg' => 'Ed25519', 'kid' => 'k1'], self::CLAIMS, TestKeys::createEd25519Key());
         $ed448Token = TestKeys::sign(['alg' => 'Ed448', 'kid' => 'k2'], self::CLAIMS, TestKeys::createEd448Key());
@@ -68,6 +73,8 @@ class SignatureTest extends TestCase
 
     public function testATokenSignedWithAnotherEdDsaCurveIsNotValid()
     {
+        $this->skipIfEdDsaIsNotSupported();
+
         $token = TestKeys::sign(['alg' => 'Ed25519'], self::CLAIMS, self::$ed25519Key);
         $this->assertFalse(Signature::isValid($token, ['keys' => [TestKeys::toJwk(self::$ed448Key, 'k1')]]));
 
@@ -129,5 +136,12 @@ class SignatureTest extends TestCase
         $this->assertFalse(Signature::isValid($token, []));
         $this->assertFalse(Signature::isValid($token, ['keys' => ['text', ['kty' => 'RSA', 'n' => '!', 'e' => 'AQAB'], ['kty' => 'RSA', 'n' => 'AQ', 'e' => 'AQAB']]]));
         $this->assertTrue(Signature::isValid($token, ['keys' => [['kty' => 'RSA', 'n' => 'AQ', 'e' => 'AQAB'], TestKeys::toJwk(self::$rsaKey, 'k1')]]));
+    }
+
+    private function skipIfEdDsaIsNotSupported(): void
+    {
+        if (!defined('OPENSSL_KEYTYPE_ED25519') || !defined('OPENSSL_KEYTYPE_ED448')) {
+            $this->markTestSkipped('EdDSA (Ed25519 and Ed448) is not supported by this build of OpenSSL.');
+        }
     }
 }
