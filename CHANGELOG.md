@@ -1,10 +1,21 @@
 # Change Log
 
-## [Unreleased]
+## [6.0.1] - 2026-12-5
 
 ### Added
 
 - ID tokens signed with Ed25519 and Ed448 are accepted, next to RS256, RS384, RS512 and ES256. Thanks to @tuxmaster for #76.
+## [6.0.1] - 2026-11-24
+
+### Fixed
+
+- No deprecation notices on PHP 8.4 for parameters that can be null.
+
+## [6.0.0] - 2026-11-24
+
+### Changed
+
+- Requires Matomo 6 and PHP 8.1. The code of 5.2.1 runs unchanged: it uses none of the APIs the [Matomo 5 to 6 migration guide](https://developer.matomo.org/guides/migrate-matomo-5-to-6) removes. Matomo 5 installs stay on the 5.x releases. Closes #54.
 
 ## [5.2.0] - 2026-11-21
 
